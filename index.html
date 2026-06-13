@@ -3,530 +3,767 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>ÉLUME · Pipeline Debug Viewer</title>
-<link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,300;0,400;1,300&family=Courier+Prime:wght@400;700&display=swap" rel="stylesheet">
+<title>ÉLUME v5 — Debug Console</title>
+<link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500&family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
 <style>
-  :root {
-    --bg: #0a0a0a;
-    --surface: #111111;
-    --border: #222;
-    --gold: #c9a84c;
-    --gold-dim: #7a6030;
-    --text: #e8e0d0;
-    --text-dim: #666;
-    --ok: #4caf7a;
-    --warn: #e0a030;
-    --err: #e05050;
-  }
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
+:root{
+  --bg:#080A0E;--surface:#0F1117;--card:#141820;--border:#1E2535;
+  --accent:#00C9B1;--accent-dim:rgba(0,201,177,.1);
+  --ai:#8B5CF6;--ai-dim:rgba(139,92,246,.1);
+  --ok:#10B981;--err:#EF4444;--warn:#F59E0B;
+  --text:#E2E8F0;--muted:#64748B;--dim:#2D3A4D;
+  --mono:'JetBrains Mono',monospace;--sans:'Inter',sans-serif;
+}
+html,body{height:100%;overflow:hidden}
+body{background:var(--bg);color:var(--text);font-family:var(--sans);font-size:13px;line-height:1.5;display:flex;flex-direction:column}
 
-  * { box-sizing: border-box; margin: 0; padding: 0; }
+/* ── Topbar ── */
+.topbar{display:flex;align-items:center;gap:10px;padding:8px 18px;background:var(--surface);border-bottom:1px solid var(--border);flex-shrink:0}
+.logo{font-weight:700;font-size:14px;letter-spacing:.1em;white-space:nowrap}
+.logo em{color:var(--accent);font-style:normal}
+.sep{color:var(--dim);margin:0 2px}
+.tag{font-size:10px;letter-spacing:.1em;color:var(--muted);text-transform:uppercase}
+.url-row{display:flex;align-items:center;gap:6px;flex:1;margin:0 14px}
+.url-input{flex:1;background:var(--card);border:1px solid var(--border);border-radius:5px;color:var(--text);font-family:var(--mono);font-size:11px;padding:5px 10px;outline:none;max-width:400px;transition:border-color .15s}
+.url-input:focus{border-color:var(--accent)}
+.tbtn{padding:5px 12px;border-radius:5px;border:1px solid var(--border);background:var(--card);color:var(--muted);cursor:pointer;font-size:11px;font-family:var(--sans);transition:all .15s;white-space:nowrap}
+.tbtn:hover{border-color:var(--accent);color:var(--accent)}
+.status-row{display:flex;align-items:center;gap:6px;margin-left:auto;flex-shrink:0}
+.dot{width:7px;height:7px;border-radius:50%;background:var(--muted);transition:all .3s;flex-shrink:0}
+.dot.on{background:var(--ok);box-shadow:0 0 6px var(--ok)}
+.dot.off{background:var(--err)}
+.dot.busy{background:var(--warn);animation:pulse .8s ease-in-out infinite}
+@keyframes pulse{0%,100%{opacity:1}50%{opacity:.4}}
+.status-lbl{font-family:var(--mono);font-size:10px;color:var(--muted)}
 
-  body {
-    background: var(--bg);
-    color: var(--text);
-    font-family: 'Courier Prime', monospace;
-    min-height: 100vh;
-    padding: 0;
-  }
+/* ── Layout ── */
+.layout{display:flex;flex:1;overflow:hidden}
 
-  header {
-    border-bottom: 1px solid var(--border);
-    padding: 24px 40px;
-    display: flex;
-    align-items: center;
-    gap: 20px;
-    position: sticky;
-    top: 0;
-    background: var(--bg);
-    z-index: 100;
-  }
+/* ── Sidebar ── */
+.sidebar{width:295px;flex-shrink:0;border-right:1px solid var(--border);background:var(--surface);display:flex;flex-direction:column;overflow:hidden}
+.sb-scroll{flex:1;overflow-y:auto;min-height:0}
+.sb-sec{padding:12px 14px;border-bottom:1px solid var(--border)}
+.lbl{font-size:9px;font-weight:700;letter-spacing:.14em;text-transform:uppercase;color:var(--muted);margin-bottom:9px}
 
-  .logo {
-    font-family: 'Cormorant Garamond', serif;
-    font-size: 22px;
-    font-weight: 300;
-    letter-spacing: 0.3em;
-    color: var(--gold);
-  }
+/* Upload */
+.drop{border:1.5px dashed var(--border);border-radius:8px;padding:16px 12px;text-align:center;cursor:pointer;position:relative;transition:all .2s}
+.drop:hover,.drop.over{border-color:var(--accent);background:var(--accent-dim)}
+.drop input{position:absolute;inset:0;opacity:0;cursor:pointer;width:100%;height:100%}
+.drop-ico{font-size:22px;margin-bottom:4px}
+.drop-txt{font-size:11px;color:var(--muted)}
+.drop-txt strong{color:var(--accent)}
+.prev-wrap{display:none;margin-top:10px}
+.prev-wrap.on{display:block}
+.prev-img{width:100%;border-radius:6px;border:1px solid var(--border);display:block}
+.prev-meta{margin-top:5px;font-family:var(--mono);font-size:10px;color:var(--muted)}
 
-  .logo span { color: var(--text-dim); font-size: 12px; letter-spacing: 0.2em; }
+/* Controls */
+.ctl-row{display:flex;align-items:center;gap:8px;margin-bottom:7px}
+.ctl-lbl{font-size:11px;color:var(--muted);width:62px;flex-shrink:0}
+.ctl-val{font-family:var(--mono);font-size:11px;color:var(--accent);width:34px;text-align:right;flex-shrink:0}
+input[type=range]{flex:1;height:3px;accent-color:var(--accent);cursor:pointer;background:var(--border);border-radius:2px}
+select,textarea{width:100%;background:var(--card);border:1px solid var(--border);border-radius:5px;color:var(--text);font-family:var(--sans);font-size:12px;padding:6px 9px;outline:none;margin-bottom:8px;transition:border-color .15s}
+select:focus,textarea:focus{border-color:var(--accent)}
+textarea{resize:vertical;min-height:48px;font-size:11px}
+.fld-lbl{font-size:11px;color:var(--muted);margin-bottom:4px}
 
-  .status-dot {
-    width: 8px; height: 8px;
-    border-radius: 50%;
-    background: var(--text-dim);
-    margin-left: auto;
-    transition: background 0.3s;
-  }
-  .status-dot.live { background: var(--ok); box-shadow: 0 0 8px var(--ok); animation: pulse 2s infinite; }
-  .status-dot.err  { background: var(--err); }
+/* Buttons */
+.btn{display:block;width:100%;padding:9px;border-radius:6px;border:none;cursor:pointer;font-family:var(--sans);font-size:12px;font-weight:600;letter-spacing:.04em;transition:all .15s;margin-bottom:6px}
+.btn:last-child{margin-bottom:0}
+.btn-a{background:var(--accent);color:#080A0E}
+.btn-a:hover{filter:brightness(1.1)}
+.btn-a:disabled{opacity:.35;cursor:not-allowed;filter:none}
+.btn-b{background:transparent;color:var(--accent);border:1px solid var(--accent)}
+.btn-b:hover{background:var(--accent-dim)}
+.btn-b:disabled{opacity:.35;cursor:not-allowed}
 
-  @keyframes pulse { 0%,100%{opacity:1} 50%{opacity:0.4} }
+/* Log */
+.log-head{display:flex;align-items:center;justify-content:space-between;padding:9px 14px 0}
+.log-panel{padding:6px 14px;overflow-y:auto;font-family:var(--mono);font-size:10px;flex:1;min-height:120px}
+.log-e{display:flex;gap:8px;padding:2px 0;border-bottom:1px solid rgba(45,58,77,.4)}
+.log-ts{color:var(--dim);flex-shrink:0}
+.log-e.ok .log-m{color:var(--ok)}
+.log-e.er .log-m{color:var(--err)}
+.log-e.wn .log-m{color:var(--warn)}
+.log-e.in .log-m{color:var(--muted)}
 
-  .status-text { font-size: 11px; color: var(--text-dim); letter-spacing: 0.15em; }
+/* ── Main ── */
+.main{flex:1;overflow-y:auto;padding:16px;display:flex;flex-direction:column;gap:14px}
 
-  .main { padding: 32px 40px; max-width: 1400px; margin: 0 auto; }
+/* Card */
+.card{background:var(--card);border:1px solid var(--border);border-radius:10px;overflow:hidden}
+.ch{display:flex;align-items:center;gap:8px;padding:9px 14px;border-bottom:1px solid var(--border);background:rgba(255,255,255,.02)}
+.ct{font-size:10px;font-weight:700;letter-spacing:.1em;text-transform:uppercase;color:var(--muted)}
+.badge{font-family:var(--mono);font-size:9px;padding:2px 7px;border-radius:3px;letter-spacing:.04em}
+.ba{background:var(--accent-dim);color:var(--accent)}
+.bai{background:var(--ai-dim);color:#A78BFA}
+.bok{background:rgba(16,185,129,.1);color:var(--ok)}
+.ch-right{margin-left:auto;display:flex;gap:6px}
 
-  /* Config bar */
-  .config-bar {
-    display: flex;
-    gap: 12px;
-    align-items: center;
-    margin-bottom: 32px;
-    flex-wrap: wrap;
-  }
+/* System info bar */
+.sysbar{display:grid;grid-template-columns:repeat(4,1fr);gap:1px;background:var(--border)}
+.syscell{background:var(--card);padding:10px 14px}
+.syscell-lbl{font-size:9px;font-weight:700;letter-spacing:.1em;text-transform:uppercase;color:var(--muted);margin-bottom:3px}
+.syscell-val{font-family:var(--mono);font-size:12px;color:var(--text)}
+.syscell-val.hi{color:var(--accent)}
 
-  .config-bar input {
-    background: var(--surface);
-    border: 1px solid var(--border);
-    color: var(--text);
-    font-family: 'Courier Prime', monospace;
-    font-size: 13px;
-    padding: 10px 16px;
-    outline: none;
-    flex: 1;
-    min-width: 260px;
-    transition: border-color 0.2s;
-  }
-  .config-bar input:focus { border-color: var(--gold-dim); }
-  .config-bar input::placeholder { color: var(--text-dim); }
+/* Debug image grid */
+.dbg-grid{display:grid;grid-template-columns:repeat(4,1fr);gap:1px;background:var(--border)}
+.dbg-panel{background:#0B0D12;position:relative;aspect-ratio:3/4;overflow:hidden;display:flex;align-items:center;justify-content:center;cursor:pointer}
+.dbg-panel img{width:100%;height:100%;object-fit:cover;display:block;transition:transform .3s}
+.dbg-panel:hover img{transform:scale(1.03)}
+.dbg-lbl{position:absolute;bottom:7px;left:7px;font-family:var(--mono);font-size:9px;font-weight:500;padding:2px 7px;border-radius:3px;letter-spacing:.06em}
+.lbl-orig{background:rgba(0,0,0,.65);color:#94A3B8;border:1px solid #2D3A4D}
+.lbl-mask{background:rgba(0,201,177,.2);color:var(--accent);border:1px solid rgba(0,201,177,.4)}
+.lbl-era{background:rgba(245,158,11,.18);color:#FCD34D;border:1px solid rgba(245,158,11,.35)}
+.lbl-res{background:rgba(16,185,129,.18);color:#34D399;border:1px solid rgba(16,185,129,.35)}
+.dbg-dl{position:absolute;top:7px;right:7px;background:rgba(0,0,0,.6);border:1px solid rgba(255,255,255,.1);border-radius:4px;padding:3px 6px;font-size:10px;color:#fff;cursor:pointer;opacity:0;transition:opacity .2s;text-decoration:none}
+.dbg-panel:hover .dbg-dl{opacity:1}
+.ph{text-align:center;color:var(--dim);padding:24px 16px}
+.ph-ico{font-size:26px;margin-bottom:6px}
+.ph-txt{font-size:11px}
 
-  .btn {
-    background: transparent;
-    border: 1px solid var(--gold-dim);
-    color: var(--gold);
-    font-family: 'Courier Prime', monospace;
-    font-size: 12px;
-    letter-spacing: 0.15em;
-    padding: 10px 24px;
-    cursor: pointer;
-    transition: all 0.2s;
-    white-space: nowrap;
-  }
-  .btn:hover { background: var(--gold); color: #000; }
-  .btn:disabled { opacity: 0.3; cursor: default; }
-  .btn.primary { border-color: var(--gold); }
+/* Analysis grid */
+.an-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:1px;background:var(--border)}
+.an-cell{background:var(--card);padding:11px 14px}
+.an-lbl{font-size:9px;font-weight:700;letter-spacing:.1em;text-transform:uppercase;color:var(--muted);margin-bottom:3px}
+.an-val{font-size:13px;font-weight:500;color:var(--text);text-transform:capitalize}
+.conf-wrap{display:flex;align-items:center;gap:8px}
+.conf-bar{flex:1;height:3px;background:var(--border);border-radius:2px;overflow:hidden}
+.conf-fill{height:100%;background:var(--ok);border-radius:2px;transition:width .7s cubic-bezier(.4,0,.2,1);width:0}
+.conf-pct{font-family:var(--mono);font-size:11px;color:var(--ok)}
+.pills{display:flex;flex-wrap:wrap;gap:5px;padding:10px 14px;border-top:1px solid var(--border)}
+.pill{font-family:var(--mono);font-size:10px;padding:3px 8px;border-radius:3px;border:1px solid var(--border);color:var(--muted)}
+.pill.hi{border-color:var(--accent);color:var(--accent);background:var(--accent-dim)}
+.reasoning{font-size:12px;color:var(--muted);line-height:1.65;padding:10px 14px;border-top:1px solid var(--border)}
+.reasoning.empty{font-style:italic;color:var(--dim)}
 
-  /* Prompt info strip */
-  .prompt-strip {
-    background: var(--surface);
-    border: 1px solid var(--border);
-    border-left: 3px solid var(--gold-dim);
-    padding: 14px 20px;
-    margin-bottom: 28px;
-    display: none;
-    gap: 24px;
-    flex-wrap: wrap;
-  }
-  .prompt-strip.visible { display: flex; }
-  .prompt-strip .pfield { display: flex; flex-direction: column; gap: 3px; }
-  .prompt-strip .plabel { font-size: 9px; letter-spacing: 0.2em; color: var(--text-dim); }
-  .prompt-strip .pval   { font-size: 12px; color: var(--text); }
-  .prompt-strip .pval.gold { color: var(--gold); }
+/* Prompt block */
+.prompt-blk{padding:12px 14px;font-family:var(--mono);font-size:11px;line-height:1.75;word-break:break-word;white-space:pre-wrap}
+.prompt-blk.ai{color:#A78BFA;background:var(--ai-dim)}
+.prompt-blk.sys{color:var(--muted);background:rgba(255,255,255,.02);font-size:10.5px}
+.prompt-blk.empty{color:var(--dim);font-style:italic}
 
-  /* Stage grid */
-  .stage-grid {
-    display: grid;
-    grid-template-columns: repeat(4, 1fr);
-    gap: 2px;
-    background: var(--border);
-    border: 1px solid var(--border);
-  }
+/* JSON viewer */
+.json-tog{display:flex;align-items:center;gap:7px;padding:9px 14px;cursor:pointer;color:var(--muted);font-size:11px;user-select:none;transition:color .15s}
+.json-tog:hover{color:var(--text)}
+.arr{transition:transform .2s;font-size:9px}
+.arr.open{transform:rotate(90deg)}
+.json-body{display:none;padding:12px 14px;border-top:1px solid var(--border);font-family:var(--mono);font-size:10px;line-height:1.6;color:var(--muted);max-height:280px;overflow-y:auto;white-space:pre-wrap;word-break:break-all}
+.json-body.open{display:block}
+.json-key{color:#7DD3FC}
+.json-str{color:#86EFAC}
+.json-num{color:#FCA5A5}
 
-  @media (max-width: 1000px) { .stage-grid { grid-template-columns: repeat(2, 1fr); } }
-  @media (max-width: 600px)  { .stage-grid { grid-template-columns: 1fr; } }
+/* Styles gallery */
+.styles-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:1px;background:var(--border)}
+.style-card{background:var(--card);padding:10px 12px}
+.style-key{font-family:var(--mono);font-size:10px;color:var(--accent);margin-bottom:3px}
+.style-desc{font-size:11px;color:var(--muted);margin-bottom:4px}
+.style-prompt{font-family:var(--mono);font-size:9px;color:var(--dim);line-height:1.4}
+.style-faces{display:flex;flex-wrap:wrap;gap:3px;margin-top:5px}
+.style-face{font-size:9px;padding:1px 5px;border-radius:2px;background:rgba(255,255,255,.04);border:1px solid var(--border);color:var(--muted)}
 
-  .stage-card {
-    background: var(--surface);
-    position: relative;
-    aspect-ratio: 3/4;
-    overflow: hidden;
-    cursor: pointer;
-  }
+/* Lightbox */
+.lb{display:none;position:fixed;inset:0;background:rgba(0,0,0,.92);z-index:200;align-items:center;justify-content:center;cursor:zoom-out}
+.lb.on{display:flex}
+.lb img{max-width:90vw;max-height:90vh;border-radius:8px;border:1px solid var(--border)}
+.lb-close{position:absolute;top:16px;right:16px;font-size:22px;color:var(--muted);cursor:pointer;line-height:1}
+.lb-close:hover{color:var(--text)}
 
-  .stage-card img {
-    width: 100%;
-    height: 100%;
-    object-fit: cover;
-    display: block;
-    transition: transform 0.4s ease;
-  }
-  .stage-card:hover img { transform: scale(1.04); }
-
-  .stage-label {
-    position: absolute;
-    bottom: 0; left: 0; right: 0;
-    padding: 28px 14px 12px;
-    background: linear-gradient(transparent, rgba(0,0,0,0.85));
-    display: flex;
-    align-items: flex-end;
-    gap: 8px;
-  }
-
-  .stage-num {
-    font-size: 9px;
-    color: var(--gold);
-    letter-spacing: 0.15em;
-    flex-shrink: 0;
-    padding-bottom: 1px;
-  }
-
-  .stage-name {
-    font-family: 'Cormorant Garamond', serif;
-    font-size: 15px;
-    font-weight: 300;
-    color: var(--text);
-    letter-spacing: 0.05em;
-  }
-
-  .stage-empty {
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    height: 100%;
-    color: var(--text-dim);
-    font-size: 11px;
-    letter-spacing: 0.15em;
-  }
-
-  /* Lightbox */
-  .lightbox {
-    display: none;
-    position: fixed;
-    inset: 0;
-    background: rgba(0,0,0,0.92);
-    z-index: 1000;
-    align-items: center;
-    justify-content: center;
-    padding: 40px;
-    cursor: zoom-out;
-  }
-  .lightbox.open { display: flex; }
-  .lightbox img {
-    max-width: 90vw;
-    max-height: 88vh;
-    object-fit: contain;
-    box-shadow: 0 0 80px rgba(0,0,0,0.8);
-  }
-  .lightbox-label {
-    position: fixed;
-    bottom: 24px;
-    left: 50%;
-    transform: translateX(-50%);
-    font-family: 'Cormorant Garamond', serif;
-    font-size: 18px;
-    color: var(--gold);
-    letter-spacing: 0.2em;
-    pointer-events: none;
-  }
-  .lightbox-close {
-    position: fixed;
-    top: 20px; right: 28px;
-    font-size: 28px;
-    color: var(--text-dim);
-    cursor: pointer;
-    line-height: 1;
-  }
-
-  /* Log strip */
-  .log-section { margin-top: 28px; }
-  .log-header {
-    font-size: 10px;
-    letter-spacing: 0.2em;
-    color: var(--text-dim);
-    padding: 10px 0;
-    border-bottom: 1px solid var(--border);
-    margin-bottom: 12px;
-    display: flex;
-    justify-content: space-between;
-    align-items: center;
-  }
-  .log-entries {
-    display: flex;
-    flex-direction: column;
-    gap: 4px;
-    max-height: 200px;
-    overflow-y: auto;
-  }
-  .log-entry {
-    display: flex;
-    gap: 12px;
-    font-size: 11px;
-    padding: 4px 0;
-    border-bottom: 1px solid #1a1a1a;
-  }
-  .log-ts   { color: var(--text-dim); flex-shrink: 0; }
-  .log-msg  { color: var(--text); }
-  .log-msg.ok   { color: var(--ok); }
-  .log-msg.err  { color: var(--err); }
-  .log-msg.warn { color: var(--warn); }
-
-  .spinner {
-    width: 18px; height: 18px;
-    border: 2px solid var(--border);
-    border-top-color: var(--gold);
-    border-radius: 50%;
-    animation: spin 0.8s linear infinite;
-    display: none;
-  }
-  .spinner.active { display: inline-block; }
-  @keyframes spin { to { transform: rotate(360deg); } }
-
-  .empty-state {
-    grid-column: 1/-1;
-    padding: 80px 40px;
-    text-align: center;
-    color: var(--text-dim);
-    font-size: 12px;
-    letter-spacing: 0.2em;
-    line-height: 2;
-  }
-  .empty-state .big {
-    font-family: 'Cormorant Garamond', serif;
-    font-size: 28px;
-    font-weight: 300;
-    color: #2a2a2a;
-    margin-bottom: 12px;
-  }
+/* Scrollbar */
+::-webkit-scrollbar{width:4px;height:4px}
+::-webkit-scrollbar-track{background:transparent}
+::-webkit-scrollbar-thumb{background:var(--dim);border-radius:2px}
 </style>
 </head>
 <body>
 
-<header>
-  <div class="logo">ÉLUME <span>· PIPELINE DEBUG</span></div>
-  <div class="spinner" id="spinner"></div>
-  <span class="status-text" id="statusText">CONNECTING</span>
-  <div class="status-dot" id="statusDot"></div>
-</header>
-
-<div class="main">
-
-  <div class="config-bar">
-    <input type="text" id="backendUrl" placeholder="https://your-ngrok-domain.ngrok-free.dev" />
-    <button class="btn primary" onclick="connect()">CONNECT</button>
-    <button class="btn" id="refreshBtn" onclick="fetchLatest()" disabled>↻ REFRESH</button>
-    <button class="btn" id="autoBtn" onclick="toggleAuto()">AUTO OFF</button>
-  </div>
-
-  <div class="prompt-strip" id="promptStrip">
-    <div class="pfield">
-      <span class="plabel">HAIR COLOUR DETECTED</span>
-      <span class="pval gold" id="piColour">—</span>
-    </div>
-    <div class="pfield">
-      <span class="plabel">INPUT PROMPT</span>
-      <span class="pval" id="piInput">—</span>
-    </div>
-    <div class="pfield" style="flex:2">
-      <span class="plabel">SDXL PROMPT SENT</span>
-      <span class="pval gold" id="piSdxl">—</span>
-    </div>
-    <div class="pfield">
-      <span class="plabel">STYLE TIER</span>
-      <span class="pval" id="piTier">—</span>
-    </div>
-  </div>
-
-  <div class="stage-grid" id="stageGrid">
-    <div class="empty-state">
-      <div class="big">No data yet</div>
-      Enter your backend URL and connect,<br>then trigger a generation from the main ÉLUME app.<br>Click Refresh or enable Auto to see results.
-    </div>
-  </div>
-
-  <div class="log-section">
-    <div class="log-header">
-      <span>LIVE LOG</span>
-      <span id="logCount">0 entries</span>
-    </div>
-    <div class="log-entries" id="logEntries"></div>
-  </div>
-
-</div>
-
 <!-- Lightbox -->
-<div class="lightbox" id="lightbox" onclick="closeLightbox()">
-  <div class="lightbox-close" onclick="closeLightbox()">×</div>
-  <img id="lightboxImg" src="" alt="">
-  <div class="lightbox-label" id="lightboxLabel"></div>
+<div class="lb" id="lb" onclick="closeLb()">
+  <div class="lb-close">✕</div>
+  <img id="lb-img" src="" alt="">
 </div>
+
+<!-- Top Bar -->
+<div class="topbar">
+  <div class="logo">ÉL<em>UME</em></div>
+  <span class="sep">//</span>
+  <div class="tag">Debug Console</div>
+  <div class="url-row">
+    <input class="url-input" id="backend-url" value="https://data-silicon-studio.ngrok-free.dev" spellcheck="false">
+    <button class="tbtn" onclick="connect()">Connect</button>
+    <button class="tbtn" onclick="resetAll()">Reset</button>
+  </div>
+  <div class="status-row">
+    <div class="dot" id="dot"></div>
+    <div class="status-lbl" id="status-lbl">—</div>
+  </div>
+</div>
+
+<!-- Layout -->
+<div class="layout">
+
+  <!-- Sidebar -->
+  <div class="sidebar">
+    <div class="sb-scroll">
+
+      <!-- Upload -->
+      <div class="sb-sec">
+        <div class="lbl">Photo Input</div>
+        <div class="drop" id="drop" ondragover="ev(event,'over')" ondragleave="ev(event,'leave')" ondrop="ev(event,'drop')">
+          <input type="file" accept="image/*" id="file-in" onchange="fileChange(event)">
+          <div class="drop-ico">📸</div>
+          <div class="drop-txt">Drop photo or <strong>click to browse</strong></div>
+        </div>
+        <div class="prev-wrap" id="prev-wrap">
+          <img class="prev-img" id="prev-img" src="" alt="">
+          <div class="prev-meta" id="prev-meta"></div>
+        </div>
+      </div>
+
+      <!-- Controls -->
+      <div class="sb-sec">
+        <div class="lbl">Pipeline Controls</div>
+        <div class="fld-lbl">Style</div>
+        <select id="sel-style"><option value="">— Auto (Groq picks) —</option></select>
+        <div class="fld-lbl">User request</div>
+        <textarea id="inp-req" placeholder="e.g. something shorter with layers…"></textarea>
+
+        <div class="ctl-row">
+          <div class="ctl-lbl">Strength</div>
+          <input type="range" id="sl-str" min="0.5" max="1" step="0.01" value="0.99" oninput="el('v-str').textContent=this.value">
+          <div class="ctl-val" id="v-str">0.99</div>
+        </div>
+        <div class="ctl-row">
+          <div class="ctl-lbl">Guidance</div>
+          <input type="range" id="sl-gui" min="1" max="20" step="0.5" value="7.5" oninput="el('v-gui').textContent=this.value">
+          <div class="ctl-val" id="v-gui">7.5</div>
+        </div>
+        <div class="ctl-row">
+          <div class="ctl-lbl">Steps</div>
+          <input type="range" id="sl-stp" min="10" max="60" step="5" value="30" oninput="el('v-stp').textContent=this.value">
+          <div class="ctl-val" id="v-stp">30</div>
+        </div>
+        <div class="ctl-row">
+          <div class="ctl-lbl">Seed</div>
+          <input type="range" id="sl-seed" min="0" max="9999" step="1" value="42" oninput="el('v-seed').textContent=this.value">
+          <div class="ctl-val" id="v-seed">42</div>
+        </div>
+      </div>
+
+      <!-- Actions -->
+      <div class="sb-sec">
+        <div class="lbl">Actions</div>
+        <button class="btn btn-b" id="btn-an" onclick="runAnalysis()" disabled>Analyze Face Only</button>
+        <button class="btn btn-a" id="btn-pip" onclick="runPipeline()" disabled>▶ Run Full Pipeline</button>
+      </div>
+
+    </div><!-- /sb-scroll -->
+
+    <!-- Log -->
+    <div style="border-top:1px solid var(--border);display:flex;flex-direction:column;flex:1;min-height:0">
+      <div class="log-head">
+        <div class="lbl" style="margin:0">Activity Log</div>
+        <button class="tbtn" style="font-size:9px;padding:3px 7px" onclick="clearLog()">Clear</button>
+      </div>
+      <div class="log-panel" id="log"></div>
+    </div>
+
+  </div><!-- /sidebar -->
+
+  <!-- Main -->
+  <div class="main">
+
+    <!-- System Info -->
+    <div class="card">
+      <div class="ch"><div class="ct">System</div><div class="badge ba" id="sys-badge">offline</div></div>
+      <div class="sysbar">
+        <div class="syscell"><div class="syscell-lbl">Backend</div><div class="syscell-val hi" id="sys-url" style="font-size:10px;word-break:break-all">—</div></div>
+        <div class="syscell"><div class="syscell-lbl">Device</div><div class="syscell-val" id="sys-device">—</div></div>
+        <div class="syscell"><div class="syscell-lbl">Tunnel</div><div class="syscell-val" id="sys-tunnel" style="font-size:10px">—</div></div>
+        <div class="syscell"><div class="syscell-lbl">Last Check</div><div class="syscell-val" id="sys-ts">—</div></div>
+      </div>
+    </div>
+
+    <!-- Debug Images -->
+    <div class="card">
+      <div class="ch">
+        <div class="ct">Pipeline Debug Images</div>
+        <div class="badge ba">4-stage</div>
+        <div class="ch-right"><button class="tbtn" id="btn-dl-all" style="display:none" onclick="dlAll()">⬇ Save All</button></div>
+      </div>
+      <div class="dbg-grid">
+        <div class="dbg-panel" id="p-orig" onclick="openLb(this)">
+          <div class="ph"><div class="ph-ico">🖼</div><div class="ph-txt">Original</div></div>
+        </div>
+        <div class="dbg-panel" id="p-mask" onclick="openLb(this)">
+          <div class="ph"><div class="ph-ico">🎭</div><div class="ph-txt">Hair Mask</div></div>
+        </div>
+        <div class="dbg-panel" id="p-era" onclick="openLb(this)">
+          <div class="ph"><div class="ph-ico">🧹</div><div class="ph-txt">Hair Erased</div></div>
+        </div>
+        <div class="dbg-panel" id="p-res" onclick="openLb(this)">
+          <div class="ph"><div class="ph-ico">✨</div><div class="ph-txt">Final Result</div></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Groq Analysis -->
+    <div class="card">
+      <div class="ch">
+        <div class="ct">Groq Vision Analysis</div>
+        <div class="badge bai">llama-4-scout-17b</div>
+        <div class="badge bok" id="conf-badge" style="display:none">0%</div>
+      </div>
+      <div class="an-grid">
+        <div class="an-cell">
+          <div class="an-lbl">Face Shape</div>
+          <div class="an-val" id="a-shape">—</div>
+        </div>
+        <div class="an-cell">
+          <div class="an-lbl">Skin Tone</div>
+          <div class="an-val" id="a-skin">—</div>
+        </div>
+        <div class="an-cell">
+          <div class="an-lbl">Confidence</div>
+          <div class="conf-wrap">
+            <div class="conf-bar"><div class="conf-fill" id="conf-fill"></div></div>
+            <div class="conf-pct" id="conf-pct">—</div>
+          </div>
+        </div>
+        <div class="an-cell">
+          <div class="an-lbl">Hair Color</div>
+          <div class="an-val" id="a-color">—</div>
+        </div>
+        <div class="an-cell">
+          <div class="an-lbl">Hair Length</div>
+          <div class="an-val" id="a-len">—</div>
+        </div>
+        <div class="an-cell">
+          <div class="an-lbl">Primary Style</div>
+          <div class="an-val" id="a-primary" style="color:var(--accent)">—</div>
+        </div>
+      </div>
+      <div class="pills" id="pills"><span style="font-size:10px;color:var(--dim)">Run analysis to see recommendations</span></div>
+      <div class="reasoning empty" id="reasoning">No analysis yet — run "Analyze Face Only" or the full pipeline.</div>
+    </div>
+
+    <!-- SDXL Prompt Sent -->
+    <div class="card">
+      <div class="ch">
+        <div class="ct">SDXL Inpaint Prompt</div>
+        <div class="badge bai">sent to diffusion model</div>
+        <div class="ch-right"><button class="tbtn" id="btn-copy-prompt" style="display:none" onclick="copyPrompt()">Copy</button></div>
+      </div>
+      <div class="prompt-blk ai empty" id="sdxl-prompt">No prompt yet — run the full pipeline.</div>
+    </div>
+
+    <!-- Groq System Prompt (static, from notebook) -->
+    <div class="card">
+      <div class="ch">
+        <div class="ct">Groq System Prompt</div>
+        <div class="badge bai">sent on every call</div>
+      </div>
+      <div class="prompt-blk sys">SYSTEM:
+You are a professional hair stylist and beauty consultant.
+Analyse the portrait carefully.
+Respond ONLY with valid JSON — no markdown, no extra text.
+Schema: { "face_shape": string, "skin_tone": string, "current_hair_color": string,
+          "current_hair_length": string, "recommended_styles": [string, string, string],
+          "style_reasoning": string, "confidence": number }
+
+USER PROMPT:
+Analyse this portrait and provide:
+  1. Face shape  (oval / round / square / heart / diamond / oblong)
+  2. Skin tone   (fair / light / medium / olive / brown / deep)
+  3. Current hair color
+  4. Current hair length  (short / medium / long / very long)
+  5. Top 3 recommended styles from STYLE_KB
+  6. Brief reasoning for recommendations
+  7. Confidence score 0.0 – 1.0
+
+Return ONLY valid JSON.</div>
+    </div>
+
+    <!-- Raw JSON -->
+    <div class="card">
+      <div class="ch"><div class="ct">Raw API Response</div><div class="badge ba">JSON</div></div>
+      <div class="json-tog" onclick="toggleJson()">
+        <span class="arr" id="arr">▶</span>
+        <span id="json-lbl">Show raw response</span>
+      </div>
+      <div class="json-body" id="json-body">No response yet.</div>
+    </div>
+
+    <!-- Styles Gallery -->
+    <div class="card">
+      <div class="ch"><div class="ct">Style Knowledge Base</div><div class="badge ba" id="styles-count">15 styles</div></div>
+      <div class="json-tog" onclick="toggleGallery()">
+        <span class="arr" id="arr-gallery">▶</span>
+        <span id="gallery-lbl">Show all styles</span>
+      </div>
+      <div class="json-body" id="gallery-body" style="max-height:none;padding:0">
+        <div class="styles-grid" id="styles-grid"></div>
+      </div>
+    </div>
+
+  </div><!-- /main -->
+</div><!-- /layout -->
 
 <script>
-let BASE_URL = '';
-let autoInterval = null;
-let autoOn = false;
+// ── utils ──────────────────────────────────────────────────────────
+const delay = ms => new Promise(r => setTimeout(r, ms));
+const el    = id => document.getElementById(id);
+const ts    = () => new Date().toLocaleTimeString('en-US',{hour12:false,hour:'2-digit',minute:'2-digit',second:'2-digit'});
+let currentFile = null;
+let lastB64 = {};  // stores base64 images for download
 
-const STAGE_ORDER = [
-  'Original',
-  'Hair Segmentation',
-  'Erase Mask',
-  'Draw Mask',
-  'ControlNet Edge Map',
-  'LaMa Erased',
-  'SDXL Raw Output',
-  'Final Composite',
-];
+function url() { return el('backend-url').value.replace(/\/$/,''); }
 
-const STAGE_NUMS = ['01','02','03','04','05','06','07','08'];
-
-function connect() {
-  BASE_URL = document.getElementById('backendUrl').value.trim().replace(/\/$/, '');
-  if (!BASE_URL) return;
-  localStorage.setItem('elume_debug_url', BASE_URL);
-  checkHealth();
+function headers() {
+  return { 'ngrok-skip-browser-warning': 'true' };
 }
 
-async function checkHealth() {
-  const dot  = document.getElementById('statusDot');
-  const text = document.getElementById('statusText');
+// ── log ────────────────────────────────────────────────────────────
+function log(msg, type='in') {
+  const p = el('log');
+  const d = document.createElement('div');
+  d.className = `log-e ${type}`;
+  d.innerHTML = `<span class="log-ts">${ts()}</span><span class="log-m">${msg}</span>`;
+  p.appendChild(d);
+  p.scrollTop = p.scrollHeight;
+}
+function clearLog() { el('log').innerHTML = ''; }
+
+// ── status ─────────────────────────────────────────────────────────
+function setStatus(state, lbl) {
+  el('dot').className = `dot ${state}`;
+  el('status-lbl').textContent = lbl;
+}
+
+// ── buttons ────────────────────────────────────────────────────────
+function setBtns(enable) {
+  el('btn-an').disabled  = !enable || !currentFile;
+  el('btn-pip').disabled = !enable || !currentFile;
+}
+
+// ── connect ────────────────────────────────────────────────────────
+async function connect() {
+  setStatus('busy','Connecting…');
+  log(`→ GET ${url()}/health`,'in');
   try {
-    const r = await fetch(BASE_URL + '/health', { signal: AbortSignal.timeout(5000) });
-    if (r.ok) {
-      dot.className  = 'status-dot live';
-      text.textContent = 'BACKEND LIVE';
-      document.getElementById('refreshBtn').disabled = false;
-      fetchLogs();
-    } else {
-      throw new Error('not ok');
-    }
-  } catch {
-    dot.className  = 'status-dot err';
-    text.textContent = 'UNREACHABLE';
+    const r = await fetch(`${url()}/health`, { headers: headers() });
+    const d = await r.json();
+    setStatus('on', `Online · ${d.device || 'cpu'}`);
+    el('sys-badge').textContent = 'online';
+    el('sys-badge').className = 'badge bok';
+    el('sys-url').textContent = url();
+    el('sys-device').textContent = d.device || '—';
+    el('sys-tunnel').textContent = d.tunnel || '—';
+    el('sys-ts').textContent = ts();
+    log(`Backend online · device: ${d.device || '?'}`,'ok');
+    await loadStyles();
+  } catch(e) {
+    setStatus('off','Offline');
+    el('sys-badge').textContent = 'offline';
+    el('sys-badge').className = 'badge';
+    log(`Connection failed: ${e.message}`,'er');
   }
 }
 
-async function fetchLatest() {
-  if (!BASE_URL) return;
-  setLoading(true);
+// ── load styles ────────────────────────────────────────────────────
+async function loadStyles() {
   try {
-    // Fetch logs to get prompt info from latest generation
-    await fetchLogs();
-    // Fetch debug stages via /debug-stages endpoint
-    const r = await fetch(BASE_URL + '/debug-stages', { signal: AbortSignal.timeout(15000) });
-    if (!r.ok) {
-      showError('No debug stages available yet — trigger a generation first.');
-      return;
-    }
-    const data = await r.json();
-    renderStages(data.debug_stages || {});
-    renderPromptInfo(data.prompt_info || {});
-  } catch (e) {
-    showError('Could not fetch debug stages: ' + e.message);
-  } finally {
-    setLoading(false);
+    const r = await fetch(`${url()}/styles`, { headers: headers() });
+    const d = await r.json();
+    const s = el('sel-style');
+    s.innerHTML = '<option value="">— Auto (Groq picks) —</option>';
+    d.styles.forEach(st => {
+      const o = document.createElement('option');
+      o.value = st.key;
+      o.textContent = `${st.description}  [${st.key}]`;
+      s.appendChild(o);
+    });
+    el('styles-count').textContent = `${d.styles.length} styles`;
+    log(`Loaded ${d.styles.length} styles`,'ok');
+    renderGallery(d.styles);
+  } catch(e) { log(`Styles load failed: ${e.message}`,'er'); }
+}
+
+// ── file handling ──────────────────────────────────────────────────
+function fileChange(e) { const f = e.target.files[0]; if(f) handleFile(f); }
+
+function handleFile(file) {
+  currentFile = file;
+  const objUrl = URL.createObjectURL(file);
+  el('prev-img').src = objUrl;
+  el('prev-wrap').classList.add('on');
+  el('prev-meta').textContent = `${file.name} · ${(file.size/1024).toFixed(1)} KB`;
+  setBtns(true);
+  log(`Image loaded: ${file.name} (${(file.size/1024).toFixed(1)} KB)`,'ok');
+  setDebugImg('p-orig', objUrl, null, 'ORIGINAL', 'lbl-orig');
+  el('btn-dl-all').style.display = 'none';
+}
+
+// drag & drop
+function ev(e, action) {
+  e.preventDefault();
+  const dz = el('drop');
+  if (action === 'over') dz.classList.add('over');
+  else if (action === 'leave') dz.classList.remove('over');
+  else if (action === 'drop') {
+    dz.classList.remove('over');
+    const f = e.dataTransfer.files[0];
+    if (f && f.type.startsWith('image/')) handleFile(f);
   }
 }
 
-async function fetchLogs() {
-  if (!BASE_URL) return;
-  try {
-    const r = await fetch(BASE_URL + '/logs?n=30', { signal: AbortSignal.timeout(5000) });
-    if (!r.ok) return;
-    const data = await r.json();
-    renderLogs(data.logs || []);
-  } catch {}
+// ── debug image helpers ────────────────────────────────────────────
+function setDebugImg(panelId, src, b64key, labelText, labelClass) {
+  const p = el(panelId);
+  if (b64key && src) lastB64[b64key] = src;
+  p.innerHTML = `
+    <img src="${src}" alt="${labelText}">
+    <div class="dbg-lbl ${labelClass}">${labelText}</div>
+    <a class="dbg-dl" href="${src}" download="${labelText.toLowerCase().replace(/ /g,'_')}.jpg" onclick="event.stopPropagation()">⬇</a>
+  `;
 }
 
-function renderStages(stages) {
-  const grid = document.getElementById('stageGrid');
-  if (!stages || Object.keys(stages).length === 0) {
-    grid.innerHTML = '<div class="empty-state"><div class="big">No stages yet</div>Trigger a generation in the ÉLUME app, then refresh.</div>';
-    return;
-  }
-  grid.innerHTML = '';
-  STAGE_ORDER.forEach((label, i) => {
-    const b64 = stages[label];
-    const card = document.createElement('div');
-    card.className = 'stage-card';
-    if (b64) {
-      const src = 'data:image/jpeg;base64,' + b64;
-      card.innerHTML = `
-        <img src="${src}" alt="${label}" loading="lazy">
-        <div class="stage-label">
-          <span class="stage-num">${STAGE_NUMS[i]}</span>
-          <span class="stage-name">${label}</span>
-        </div>`;
-      card.onclick = () => openLightbox(src, label);
-    } else {
-      card.innerHTML = `
-        <div class="stage-empty">PENDING</div>
-        <div class="stage-label">
-          <span class="stage-num">${STAGE_NUMS[i]}</span>
-          <span class="stage-name">${label}</span>
-        </div>`;
-    }
-    grid.appendChild(card);
+function openLb(panel) {
+  const img = panel.querySelector('img');
+  if (!img) return;
+  el('lb-img').src = img.src;
+  el('lb').classList.add('on');
+}
+function closeLb() { el('lb').classList.remove('on'); }
+
+function dlAll() {
+  Object.entries(lastB64).forEach(([name, src]) => {
+    const a = document.createElement('a');
+    a.href = src;
+    a.download = `${name}.jpg`;
+    a.click();
   });
 }
 
-function renderPromptInfo(info) {
-  if (!info || Object.keys(info).length === 0) return;
-  document.getElementById('promptStrip').classList.add('visible');
-  document.getElementById('piColour').textContent = info['Hair colour'] || '—';
-  document.getElementById('piInput').textContent  = info['Input prompt'] || '—';
-  document.getElementById('piSdxl').textContent   = info['SDXL prompt'] || '—';
-  document.getElementById('piTier').textContent   = info['Style tier'] || '—';
-}
+// ── analysis display ───────────────────────────────────────────────
+function showAnalysis(an, primaryStyle) {
+  el('a-shape').textContent   = an.face_shape || '—';
+  el('a-skin').textContent    = an.skin_tone || '—';
+  el('a-color').textContent   = an.current_hair_color || '—';
+  el('a-len').textContent     = an.current_hair_length || '—';
+  const prim = primaryStyle || (an.recommended_styles && an.recommended_styles[0]) || '—';
+  el('a-primary').textContent = prim;
 
-function renderLogs(logs) {
-  const el = document.getElementById('logEntries');
-  document.getElementById('logCount').textContent = logs.length + ' entries';
-  el.innerHTML = logs.slice().reverse().map(e => {
-    const cls = e.level === 'ok' ? 'ok' : e.level === 'err' || e.level === 'error' ? 'err' : e.level === 'warn' ? 'warn' : '';
-    return `<div class="log-entry"><span class="log-ts">${e.ts}</span><span class="log-msg ${cls}">${e.msg}</span></div>`;
-  }).join('');
-}
+  const conf = an.confidence ?? an.analysis?.confidence ?? null;
+  if (conf !== null) {
+    const pct = Math.round(conf * 100);
+    el('conf-fill').style.width = pct + '%';
+    el('conf-pct').textContent = pct + '%';
+    el('conf-badge').textContent = pct + '%';
+    el('conf-badge').style.display = '';
+  }
 
-function showError(msg) {
-  const grid = document.getElementById('stageGrid');
-  grid.innerHTML = `<div class="empty-state"><div class="big">—</div>${msg}</div>`;
-}
+  const recs = an.recommended_styles || [];
+  el('pills').innerHTML = recs.map(s =>
+    `<span class="pill ${s === prim ? 'hi' : ''}">${s}</span>`
+  ).join('');
 
-function setLoading(on) {
-  document.getElementById('spinner').className = on ? 'spinner active' : 'spinner';
-  document.getElementById('refreshBtn').disabled = on;
-}
-
-function toggleAuto() {
-  autoOn = !autoOn;
-  const btn = document.getElementById('autoBtn');
-  if (autoOn) {
-    btn.textContent = 'AUTO ON';
-    btn.style.borderColor = 'var(--ok)';
-    btn.style.color = 'var(--ok)';
-    autoInterval = setInterval(fetchLatest, 8000);
-    fetchLatest();
-  } else {
-    btn.textContent = 'AUTO OFF';
-    btn.style.borderColor = '';
-    btn.style.color = '';
-    clearInterval(autoInterval);
+  const reason = an.style_reasoning || an.reasoning || '';
+  const re = el('reasoning');
+  if (reason) {
+    re.textContent = reason;
+    re.classList.remove('empty');
   }
 }
 
-function openLightbox(src, label) {
-  document.getElementById('lightboxImg').src = src;
-  document.getElementById('lightboxLabel').textContent = label;
-  document.getElementById('lightbox').classList.add('open');
-}
-
-function closeLightbox() {
-  document.getElementById('lightbox').classList.remove('open');
-}
-
-document.addEventListener('keydown', e => { if (e.key === 'Escape') closeLightbox(); });
-
-// Restore saved URL
-window.addEventListener('load', () => {
-  const saved = localStorage.getItem('elume_debug_url');
-  if (saved) {
-    document.getElementById('backendUrl').value = saved;
-    BASE_URL = saved;
-    checkHealth();
+// ── prompt display ─────────────────────────────────────────────────
+function showPrompt(p) {
+  const blk = el('sdxl-prompt');
+  if (p) {
+    blk.textContent = p;
+    blk.classList.remove('empty');
+    el('btn-copy-prompt').style.display = '';
   }
-});
+}
+
+function copyPrompt() {
+  navigator.clipboard.writeText(el('sdxl-prompt').textContent);
+  const b = el('btn-copy-prompt');
+  b.textContent = 'Copied!';
+  setTimeout(() => b.textContent = 'Copy', 1500);
+}
+
+// ── JSON viewer ────────────────────────────────────────────────────
+function showJson(data) {
+  const clean = { ...data };
+  ['result_b64','erased_b64','mask_b64'].forEach(k => {
+    if (clean[k]) clean[k] = `[base64 · ${clean[k].length} chars]`;
+  });
+  el('json-body').textContent = JSON.stringify(clean, null, 2);
+  el('json-body').classList.add('open');
+  el('arr').classList.add('open');
+  el('json-lbl').textContent = 'Hide raw response';
+}
+
+function toggleJson() {
+  const b = el('json-body');
+  const open = b.classList.toggle('open');
+  el('arr').classList.toggle('open', open);
+  el('json-lbl').textContent = open ? 'Hide raw response' : 'Show raw response';
+}
+
+// ── styles gallery ─────────────────────────────────────────────────
+function renderGallery(styles) {
+  const g = el('styles-grid');
+  g.innerHTML = styles.map(s => `
+    <div class="style-card">
+      <div class="style-key">${s.key}</div>
+      <div class="style-desc">${s.description}</div>
+      <div class="style-faces">${(s.face_shapes||[]).map(f=>`<span class="style-face">${f}</span>`).join('')}</div>
+    </div>
+  `).join('');
+}
+
+function toggleGallery() {
+  const b = el('gallery-body');
+  const open = b.classList.toggle('open');
+  el('arr-gallery').classList.toggle('open', open);
+  el('gallery-lbl').textContent = open ? 'Hide styles' : 'Show all styles';
+}
+
+// ── analyze only ───────────────────────────────────────────────────
+async function runAnalysis() {
+  if (!currentFile) return;
+  setBtns(false);
+  setStatus('busy','Analyzing…');
+  log('→ POST /analyze','in');
+  try {
+    const fd = new FormData();
+    fd.append('file', currentFile);
+    const r = await fetch(`${url()}/analyze`, { method:'POST', headers: headers(), body: fd });
+    const d = await r.json();
+    if (d.success) {
+      showAnalysis(d.analysis);
+      showJson(d);
+      log('Analysis complete','ok');
+      log(`Face: ${d.analysis.face_shape} · Skin: ${d.analysis.skin_tone} · Confidence: ${Math.round((d.analysis.confidence||0)*100)}%`,'ok');
+    } else {
+      log(`Analysis error: ${JSON.stringify(d)}`,'er');
+    }
+  } catch(e) {
+    log(`/analyze failed: ${e.message}`,'er');
+  } finally {
+    setStatus('on','Online');
+    setBtns(true);
+  }
+}
+
+// ── full pipeline ──────────────────────────────────────────────────
+async function runPipeline() {
+  if (!currentFile) return;
+  setBtns(false);
+  setStatus('busy','Running pipeline…');
+
+  const styleKey = el('sel-style').value;
+  const endpoint = styleKey ? '/inpaint' : '/analyze_and_inpaint';
+  log(`→ POST ${endpoint}  [style: ${styleKey || 'auto'}]`,'in');
+  log(`  strength=${el('sl-str').value}  guidance=${el('sl-gui').value}  steps=${el('sl-stp').value}  seed=${el('sl-seed').value}`,'in');
+
+  try {
+    const fd = new FormData();
+    fd.append('file', currentFile);
+    if (styleKey) fd.append('style_key', styleKey);
+    const req = el('inp-req').value;
+    if (req) fd.append('request', req);
+    fd.append('strength', el('sl-str').value);
+    fd.append('guidance', el('sl-gui').value);
+    fd.append('steps',    el('sl-stp').value);
+    fd.append('seed',     el('sl-seed').value);
+
+    const r = await fetch(`${url()}${endpoint}`, { method:'POST', headers: headers(), body: fd });
+    const d = await r.json();
+
+    if (!d.success) { log(`Pipeline error: ${d.detail || JSON.stringify(d)}`,'er'); return; }
+
+    // Debug images
+    const maskSrc   = `data:image/jpeg;base64,${d.mask_b64}`;
+    const eraSrc    = `data:image/jpeg;base64,${d.erased_b64}`;
+    const resSrc    = `data:image/jpeg;base64,${d.result_b64}`;
+    setDebugImg('p-mask', maskSrc,  'mask',   'HAIR MASK',   'lbl-mask');
+    setDebugImg('p-era',  eraSrc,   'erased', 'HAIR ERASED', 'lbl-era');
+    setDebugImg('p-res',  resSrc,   'result', 'RESULT',      'lbl-res');
+    el('btn-dl-all').style.display = '';
+
+    // Analysis
+    if (d.analysis) {
+      showAnalysis(d.analysis, d.style_used);
+    } else {
+      // /inpaint returns face_shape + reasoning at top level
+      showAnalysis({
+        face_shape:          d.face_shape || '—',
+        skin_tone:           '—',
+        current_hair_color:  '—',
+        current_hair_length: '—',
+        recommended_styles:  d.recommended || [],
+        style_reasoning:     d.reasoning || '',
+        confidence:          null,
+      }, d.primary_style);
+    }
+
+    showPrompt(d.prompt_used);
+    showJson(d);
+
+    const style = d.primary_style || d.style_used || '—';
+    log(`Pipeline complete · style: ${style}`,'ok');
+    log(`Prompt: ${(d.prompt_used||'').substring(0,90)}…`,'in');
+
+  } catch(e) {
+    log(`Pipeline failed: ${e.message}`,'er');
+  } finally {
+    setStatus('on','Online');
+    setBtns(true);
+  }
+}
+
+// ── reset ──────────────────────────────────────────────────────────
+function resetAll() {
+  currentFile = null;
+  lastB64 = {};
+  el('prev-wrap').classList.remove('on');
+  el('prev-img').src = '';
+  el('file-in').value = '';
+  setBtns(false);
+  ['p-orig','p-mask','p-era','p-res'].forEach(id => {
+    const labels = {
+      'p-orig':['🖼','Original'], 'p-mask':['🎭','Hair Mask'],
+      'p-era': ['🧹','Hair Erased'], 'p-res':['✨','Final Result']
+    };
+    el(id).innerHTML = `<div class="ph"><div class="ph-ico">${labels[id][0]}</div><div class="ph-txt">${labels[id][1]}</div></div>`;
+  });
+  ['a-shape','a-skin','a-color','a-len','a-primary'].forEach(i => el(i).textContent = '—');
+  el('conf-fill').style.width = '0';
+  el('conf-pct').textContent = '—';
+  el('conf-badge').style.display = 'none';
+  el('pills').innerHTML = '<span style="font-size:10px;color:var(--dim)">Run analysis to see recommendations</span>';
+  el('reasoning').textContent = 'No analysis yet.';
+  el('reasoning').classList.add('empty');
+  el('sdxl-prompt').textContent = 'No prompt yet — run the full pipeline.';
+  el('sdxl-prompt').classList.add('empty');
+  el('btn-copy-prompt').style.display = 'none';
+  el('json-body').textContent = 'No response yet.';
+  el('json-body').classList.remove('open');
+  el('arr').classList.remove('open');
+  el('json-lbl').textContent = 'Show raw response';
+  el('btn-dl-all').style.display = 'none';
+  log('Reset','wn');
+}
+
+// ── init ───────────────────────────────────────────────────────────
+log('Debug console ready','ok');
+connect();
 </script>
-
-<!-- Add /debug-stages endpoint to Cell 7 note -->
 </body>
 </html>
